@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>FET Bias &amp; Q-Point Analyzer · Lab 06</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="44" height="44" role="presentation">
+            <rect x="3" y="3" width="42" height="42" rx="12" fill="none" stroke="currentColor" stroke-width="1.6" opacity="0.4"/>
+            <path d="M24 10v9M24 29v9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M24 19v10" stroke="#facc15" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M12 24h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M19 24l5-4v8z" fill="#facc15"/>
+            <circle cx="36" cy="24" r="3" fill="#f4f4f5"/>
+          </svg>
+        </div>
+        <div>
+          <p class="eyebrow">Lab 06 · N-channel DC Analysis</p>
+          <h1>FET Bias &amp; Q-Point Analyzer</h1>
+          <p class="subtitle">
+            Choose a bias type and device, enter your own circuit parameters, then click Analyze to inspect the
+            DC operating point, worked derivation, live schematic, and load-line plots.
+          </p>
+        </div>
+      </div>
+      <div class="backend-chip" id="backend-chip" title="All calculations are performed by the Flask backend">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="backend-status">Connecting…</span>
+      </div>
+    </header>
+
+    <section class="bias-nav-section" aria-labelledby="bias-nav-heading">
+      <div class="bias-nav-head">
+        <div>
+          <p class="panel-kicker">Circuit selection</p>
+          <h2 id="bias-nav-heading">Choose by bias type</h2>
+        </div>
+        <span class="muted small">Open a bias menu, then select a supported FET</span>
+      </div>
+      <div class="bias-nav" id="bias-nav" role="navigation" aria-label="Bias type and FET device selection"></div>
+    </section>
+
+    <main class="workspace">
+      <section class="panel control-panel" aria-labelledby="active-circuit-title">
+        <div class="circuit-summary">
+          <p class="panel-kicker">Active circuit</p>
+          <h2 id="active-circuit-title" class="circuit-title">N-channel JFET · Fixed Bias</h2>
+          <p class="hint" id="topology-hint"></p>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="panel-head sub">
+          <div>
+            <p class="panel-kicker">Parameters</p>
+            <h3>Inputs</h3>
+          </div>
+          <span class="unit-note">V · kΩ · mA · mA/V²</span>
+        </div>
+
+        <form id="param-form" novalidate>
+          <div class="field-grid" id="field-grid"></div>
+          <div id="input-notes" class="notes"></div>
+          <div class="action-row">
+            <button type="submit" class="btn primary" id="analyze-btn">Analyze</button>
+            <button type="button" class="btn ghost" id="clear-btn">Clear</button>
+          </div>
+          <p class="input-status-note">
+            All fields start blank. Enter your circuit values, then click <strong>Analyze</strong> — every result
+            is computed by the Flask solver via <code>POST /api/analyze</code>.
+          </p>
+        </form>
+      </section>
+
+      <div class="right-stack">
+        <section class="panel schematic-panel" aria-labelledby="schematic-heading">
+          <div class="panel-head">
+            <div>
+              <p class="panel-kicker">Dynamic schematic</p>
+              <h2 id="schematic-heading">Circuit diagram</h2>
+            </div>
+            <span class="circuit-chip" id="schematic-case-chip">JFET · Fixed Bias</span>
+          </div>
+          <div class="schematic-wrap" id="schematic-wrap" role="img" aria-label="FET bias circuit schematic"></div>
+          <div class="schematic-legend" aria-hidden="true">
+            <span><i class="legend-wire"></i>Wires &amp; nodes</span>
+            <span><i class="legend-resistor"></i>Resistors</span>
+            <span><i class="legend-arrow"></i>N-channel arrow</span>
+            <span><i class="legend-gap"></i>Insulated gate gap</span>
+          </div>
+        </section>
+
+        <section class="panel results-panel" aria-labelledby="results-heading" id="results-panel">
+          <div class="panel-head">
+            <div>
+              <p class="panel-kicker">DC operating point</p>
+              <h2 id="results-heading">Results</h2>
+            </div>
+            <span class="status-badge neutral" id="status-badge">WAITING</span>
+          </div>
+
+          <div class="status-banner neutral" id="status-banner" role="status" aria-live="polite">
+            <div class="status-icon" id="status-icon" aria-hidden="true">•</div>
+            <div class="status-text">
+              <strong id="result-title">Awaiting analysis</strong>
+              <p id="status-message">Enter parameters and click Analyze.</p>
+            </div>
+          </div>
+
+          <div class="q-grid">
+            <div class="metric primary">
+              <div class="metric-top"><span class="metric-label">I<sub>DQ</sub></span><span class="metric-unit">mA</span></div>
+              <span class="metric-value" id="metric-idq">—</span>
+              <span class="metric-sub">Quiescent drain current</span>
+            </div>
+            <div class="metric primary">
+              <div class="metric-top"><span class="metric-label">V<sub>GSQ</sub></span><span class="metric-unit">V</span></div>
+              <span class="metric-value" id="metric-vgsq">—</span>
+              <span class="metric-sub">Gate-to-source voltage</span>
+            </div>
+            <div class="metric primary">
+              <div class="metric-top"><span class="metric-label">V<sub>DSQ</sub></span><span class="metric-unit">V</span></div>
+              <span class="metric-value" id="metric-vdsq">—</span>
+              <span class="metric-sub" id="metric-vdsq-sub">Drain-to-source voltage</span>
+            </div>
+            <div class="metric">
+              <div class="metric-top"><span class="metric-label">V<sub>G</sub></span><span class="metric-unit">V</span></div>
+              <span class="metric-value" id="metric-vg">—</span>
+              <span class="metric-sub">Gate node voltage</span>
+            </div>
+            <div class="metric">
+              <div class="metric-top"><span class="metric-label">V<sub>S</sub></span><span class="metric-unit">V</span></div>
+              <span class="metric-value" id="metric-vs">—</span>
+              <span class="metric-sub">Source node voltage</span>
+            </div>
+            <div class="metric">
+              <div class="metric-top"><span class="metric-label">V<sub>D</sub></span><span class="metric-unit">V</span></div>
+              <span class="metric-value" id="metric-vd">—</span>
+              <span class="metric-sub">Drain node voltage</span>
+            </div>
+          </div>
+
+          <div class="result-meta" id="result-meta"></div>
+        </section>
+      </div>
+    </main>
+
+    <section class="panel derivation-panel" aria-labelledby="derivation-heading">
+      <div class="panel-head">
+        <div>
+          <p class="panel-kicker">Worked solution</p>
+          <h2 id="derivation-heading">Equation derivation</h2>
+        </div>
+        <span class="circuit-chip" id="derivation-case-chip">JFET · Fixed Bias</span>
+      </div>
+      <div class="derivation-grid">
+        <div>
+          <h3 class="subhead">Substituted steps</h3>
+          <ol id="equation-steps" class="steps-list">
+            <li class="placeholder">Enter parameters and click Analyze to see the step-by-step derivation.</li>
+          </ol>
+        </div>
+        <div>
+          <h3 class="subhead">Quadratic &amp; candidate roots</h3>
+          <div id="quadratic-box" class="quadratic-box">
+            <div class="quad-note">Enter parameters and click Analyze to see the quadratic coefficients and candidate roots.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="plots-grid" aria-label="Interactive DC plots">
+      <figure class="panel plot-card">
+        <figcaption class="plot-head">
+          <div>
+            <p class="panel-kicker">Graph A</p>
+            <h2>Transfer Characteristic &amp; Bias Line</h2>
+            <p class="plot-sub">I<sub>D</sub> (mA) vs V<sub>GS</sub> (V) — the intersection defines the Q-point.</p>
+          </div>
+          <div class="plot-legend" id="legend-transfer">
+            <span><i class="swatch curve"></i><span id="legend-transfer-curve">Transfer curve</span></span>
+            <span><i class="swatch dashed white"></i><span id="legend-bias-line">Bias line</span></span>
+            <span><i class="swatch dot q"></i>Q-point</span>
+          </div>
+        </figcaption>
+        <div class="plot-wrap" id="transfer-wrap">
+          <canvas id="transfer-canvas" aria-label="Transfer characteristic and bias line plot"></canvas>
+          <div class="plot-tooltip" id="transfer-tooltip" hidden></div>
+        </div>
+        <p class="plot-hint">Hover the plot to inspect coordinates. Fixed bias with R<sub>S</sub> = 0 shows a vertical bias line at V<sub>GS</sub> = V<sub>G</sub>; otherwise the solver plots the exact DC constraint V<sub>GS</sub> = V<sub>G</sub> − I<sub>D</sub>R<sub>S</sub> (or V<sub>GS</sub> = V<sub>DD</sub> − I<sub>D</sub>(R<sub>D</sub> + R<sub>S</sub>) for drain feedback).</p>
+      </figure>
+
+      <figure class="panel plot-card">
+        <figcaption class="plot-head">
+          <div>
+            <p class="panel-kicker">Graph B</p>
+            <h2>DC Drain Load Line</h2>
+            <p class="plot-sub">I<sub>D</sub> (mA) vs V<sub>DS</sub> (V) — the Q-point lies on the drain loop load line.</p>
+          </div>
+          <div class="plot-legend">
+            <span><i class="swatch line cyan"></i>DC load line</span>
+            <span><i class="swatch dot q"></i>Q-point</span>
+          </div>
+        </figcaption>
+        <div class="plot-wrap" id="drain-wrap">
+          <canvas id="drain-canvas" aria-label="DC drain load line plot"></canvas>
+          <div class="plot-tooltip" id="drain-tooltip" hidden></div>
+        </div>
+        <p class="plot-hint">Load line: I<sub>D</sub> = (V<sub>DD</sub> − V<sub>DS</sub>) / (R<sub>D</sub> + R<sub>S</sub>). Only the drain loop is plotted on this axis — no transfer curve is placed on the V<sub>DS</sub> axis.</p>
+      </figure>
+    </section>
+
+    <footer class="app-footer">
+      <span>Lab 06 · FET Bias &amp; Q-Point Analyzer</span>
+      <span class="footer-sep" aria-hidden="true">•</span>
+      <span>Units: V, kΩ, mA, and K in mA/V²</span>
+      <span class="footer-sep" aria-hidden="true">•</span>
+      <span>Pure Flask + vanilla JS + Canvas · no CDN required</span>
+    </footer>
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>

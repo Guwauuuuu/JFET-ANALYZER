@@ -33,3 +33,30 @@ py -3 src/jfet_self_bias.py --vdd 15 --rd 2 --rs 1 --idss 8 --vp -4
 
 
 
+---
+
+## Lab 06 — FET Bias & Q-Point Analyzer (Web UI)
+
+เว็บแอปพลิเคชัน Flask สำหรับวิเคราะห์ DC bias และ Q-point ของ N-channel FET ครบทั้ง 9 วงจร (EE01–EE09) ครอบคลุม JFET, d-MOSFET และ e-MOSFET พร้อมกราฟ Transfer Characteristic, Bias Line, Drain Load Line และการตรวจสอบสถานะ Saturation, Cutoff และ Model Limit
+
+### การติดตั้ง (Installation)
+ติดตั้ง Flask สำหรับรันเว็บแอปพลิเคชัน:
+~~~bash
+py -3 -m pip install flask
+~~~
+
+### วิธีรันเว็บแอป (Run Web UI)
+~~~bash
+py -3 app.py
+~~~
+จากนั้นเปิดเบราว์เซอร์ที่ `http://127.0.0.1:5000`
+
+### Bias Topologies ที่รองรับ (Supported Bias Topologies)
+- **Fixed Bias** — JFET (EE01), d-MOSFET (EE04), e-MOSFET (EE07)
+- **Self-Bias** — JFET (EE02), d-MOSFET (EE05)
+- **Voltage Divider** — JFET (EE03), d-MOSFET (EE06), e-MOSFET (EE08)
+- **Drain Feedback** — e-MOSFET (EE09)
+
+> หมายเหตุ: e-MOSFET Self-Bias ไม่อยู่ใน EE01–EE09 และไม่รองรับใน Web UI นี้
+
+รายละเอียดการตรวจสอบความถูกต้องของ solver และการคำนวณอ้างอิงดูได้ที่ `docs/lab6_validation.md`
